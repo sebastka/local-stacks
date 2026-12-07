@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#
+# Prune everything Docker keeps that no container uses: stopped containers,
+# all unused images (not only dangling ones), all unused volumes (named ones
+# too, and their data with them), unused networks and the build cache. Shows
+# what Docker uses before and after, and asks first.
+#
+# Running containers, and what they use, are kept, unless --stop: then every
+# container is removed first, so that nothing is left in use. Not only this
+# repo's: whatever this Docker daemon runs.
+#
+# Usage: bin/docker-prune [-y|--yes] [--stop]
+
+set -euo pipefail
+
+yes=false
+stop=false
+for arg; do
+    case $arg in
+        -y | --yes) yes=true ;;
+        --stop) stop=true ;;
+        -h | --help) sed -n '3,12s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        *) echo "unknown argument: $arg (see --help)" >&2; exit 1 ;;
+    esac
+done
+
+docker system df
+echo
+
+if $stop; then
+    running=$(docker ps -q | wc -l)
+    echo "This removes all containers ($running running), then every image, volume, network and build cache entry."
+else
+    echo "This removes stopped containers, then every image, volume, network and build cache entry they leave unused."
+fi
+if ! $yes; then
+    read -rp "Continue? [y/N] " answer
+    [[ $answer == [yY]* ]] || { echo "aborted"; exit 1; }
+fi
+
+if $stop; then
+    mapfile -t containers < <(docker ps -aq)
+    if ((${#containers[@]})); then
+        docker rm -f "${containers[@]}" >/dev/null
+    fi
+fi
+
+docker container prune -f
+docker image prune -af
+# -a: named volumes too, not only anonymous ones (Docker 23+).
+docker volume prune -af
+docker network prune -f
+docker builder prune -af
+
+echo
+docker system df

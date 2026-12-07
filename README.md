@@ -32,6 +32,8 @@ current one.
 CrowdSec has no UI of its own besides its hosted Console: `bin/cscli <args>` runs
 `cscli` in its LAPI pod, e.g. `bin/cscli decisions list`.
 
+`bin/docker-prune` frees the disk: it removes stopped containers, then every image, volume, network and build cache entry left unused. It asks before doing anything (`-y` skips the question). With `--stop` it first removes every container, including running ones.
+
 Everything comes from your kubeconfig as kubectl finds it: `$KUBECONFIG`,
 else `~/.kube/config`. Set `KUBECONFIG` in `.env` (or `.envrc`) to use another.
 
